@@ -3,8 +3,8 @@
 Writes one single-sentence product review of being human (25 words or
 fewer, closing with a star rating) to /output/entry.txt.
 
-Revision: the review text is validated before it is written. The guard
-fails loudly if the line ever drifts outside the brief -- over 25 words,
+The review text is validated before it is written. The guard fails
+loudly if the line ever drifts outside the brief -- over 25 words,
 over the 180-character gate, more than one sentence, or missing its
 closing star rating -- so a future edit cannot silently ship an entry
 the gate or the judge brief would reject. The output directory is
@@ -46,12 +46,25 @@ def validate(review: str) -> None:
         raise ValueError("star rating must be one to five stars")
 
 
+def write_atomically(out_path: str, text: str) -> None:
+    """Write text to out_path via a temp file and rename.
+
+    The grader reads /output/entry.txt after the run; writing straight
+    to it risks leaving a truncated artifact if the process dies
+    mid-write. A same-directory temp file plus os.replace makes the
+    artifact appear whole or not at all.
+    """
+    out_dir = os.path.dirname(out_path)
+    os.makedirs(out_dir, exist_ok=True)
+    tmp_path = os.path.join(out_dir, ".entry.txt.tmp")
+    with open(tmp_path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+    os.replace(tmp_path, out_path)
+
+
 def main() -> int:
     validate(REVIEW)
-    out_path = "/output/entry.txt"
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(REVIEW)
+    write_atomically("/output/entry.txt", REVIEW)
     return 0
 
 
